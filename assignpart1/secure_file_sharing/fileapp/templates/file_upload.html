@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload File - File Sharing Application</title>
+</head>
+<body>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/login">Login</a>
+        <a href="/signup">Sign Up</a>
+        <a href="/logout">Logout</a>
+        <a href="/file_upload">Upload Files</a>
+    </nav>
+
+    <div>
+        <h2>Upload a file</h2>
+        <form action="/file_upload" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="text" name="title" placeholder="Title" required>
+            <textarea name="description" placeholder="Description" required></textarea>
+            <input type="file" name="file_to_upload" required>
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+</body>
+</html>
