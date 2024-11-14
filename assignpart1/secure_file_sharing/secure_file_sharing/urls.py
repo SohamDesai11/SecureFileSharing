@@ -15,15 +15,26 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+# from django.contrib import admin
+# from django.urls import path
+# from secure_file_sharing import views
 from django.contrib import admin
 from django.urls import path
-from secure_file_sharing import views
+from fileapp import views  
+from django.urls import path, include
+from django.conf import settings  # Import settings
+from django.conf.urls.static import static  # Import static for serving media files in development
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path('home/', views.home, name='home'),  # Home page
-    path('login/', views.login_view, name='login'),  # Login page
-    path('signup/', views.signup_view, name='signup'),  # Signup page
-    path('logout/', views.logout_view, name='logout'),  # Logout page
-    path('file_upload/', views.file_upload, name='file_upload'),  # File upload page
+    path('admin/', admin.site.urls),
+    path('', views.home, name='home'),
+    path('home/', views.home, name='home_alt'), 
+    path('signup/', views.signup, name='signup'),
+    path('', include('fileapp.urls')),
+    path('login/', views.login_view, name='login'),
+    path('logout/', views.logout_view, name='logout'),
+    path('file_upload/', views.file_upload, name='file_upload'),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
