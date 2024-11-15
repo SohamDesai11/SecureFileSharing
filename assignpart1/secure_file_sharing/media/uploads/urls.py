@@ -26,4 +26,5 @@ urlpatterns = [
     path('signup/', views.signup_view, name='signup'),  # Signup page
     path('logout/', views.logout_view, name='logout'),  # Logout page
     path('file_upload/', views.file_upload, name='file_upload'),  # File upload page
+    path('accounts/login/', views.login_view, name='login') 
 ]

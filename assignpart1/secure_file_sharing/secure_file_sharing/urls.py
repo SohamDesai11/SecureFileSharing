@@ -34,6 +34,7 @@ urlpatterns = [
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('file_upload/', views.file_upload, name='file_upload'),
+    path('accounts/login/', views.login_view, name='login') 
 ]
 
 if settings.DEBUG:
