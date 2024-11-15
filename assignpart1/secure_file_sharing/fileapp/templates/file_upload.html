@@ -31,5 +31,18 @@
             <button type="submit">Upload</button>
         </form>
     </div>
+    <div>
+        <h2>Your Uploaded Files</h2>
+        <ul>
+            {% for file in uploaded_files %}
+                <li>
+                    <strong>{{ file.title }}</strong> - {{ file.description }}
+                    <a href="{% url 'download_file' file.id %}">Download</a>
+                </li>
+            {% empty %}
+                <li>No files uploaded yet.</li>
+            {% endfor %}
+        </ul>
+    </div>
 </body>
 </html>
