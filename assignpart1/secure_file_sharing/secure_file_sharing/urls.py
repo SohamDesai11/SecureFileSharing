@@ -25,6 +25,8 @@ from django.urls import path, include
 from django.conf import settings  # Import settings
 from django.conf.urls.static import static  # Import static for serving media files in development
 
+
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.home, name='home'),
@@ -36,8 +38,9 @@ urlpatterns = [
     path('file_upload/', views.file_upload, name='file_upload'),
     path('accounts/login/', views.login_view, name='login'),
     path('upload/', views.file_upload, name='file_upload'),
-    path('download/<int:file_id>/', views.download_file, name='download_file'),
+     path('download/<int:file_id>/', views.download_file, name='download_file'),
 ]
+
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

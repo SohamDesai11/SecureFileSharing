@@ -45,6 +45,7 @@ class CustomUser(AbstractUser):
             self.username = self.email
         super().save(*args, **kwargs)
 
+
 class UploadedFile(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
