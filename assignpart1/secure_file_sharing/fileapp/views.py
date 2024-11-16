@@ -116,7 +116,7 @@ def logout_view(request):
 #             messages.error(request, 'Please fill all fields and select a file.')
 
 #     return render(request, 'file_upload.html')
-
+from django.shortcuts import get_object_or_404
 @login_required
 def file_upload(request):
     if request.method == 'POST':
@@ -155,27 +155,59 @@ def file_upload(request):
         else:
             messages.error(request, 'Please fill all fields and select a file.')
 
-    return render(request, 'file_upload.html')
+    # Fetch the user's uploaded files
+    uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
+    
+    return render(request, 'file_upload.html', {'uploaded_files': uploaded_files})
 
 
 
 #Today's implementation
+import logging
+logger = logging.getLogger(__name__)
+
 @login_required
 def download_file(request, file_id):
     try:
-        uploaded_file = UploadedFile.objects.get(id=file_id, uploaded_by=request.user)
+        # Fetch the file, ensuring it belongs to the current user
+        uploaded_file = get_object_or_404(UploadedFile, id=file_id)
+        
+        # Check if the current user has permission to download this file
+        if uploaded_file.uploaded_by != request.user:
+            raise PermissionDenied("You do not have permission to download this file.")
+
+        logger.info(f"Attempting to download file: {uploaded_file.title}")
+        
+        # Check if the file exists using Django's storage system
+        if not uploaded_file.file.storage.exists(uploaded_file.file.name):
+            logger.error(f"File not found: {uploaded_file.file.name}")
+            return HttpResponse("File not found on the server.", status=404)
+        
+        # Open the file using Django's storage system
+        file_content = uploaded_file.file.read()
+        
+        # Attempt to decrypt the file
+        try:
+            cipher = Fernet(uploaded_file.key)
+            decrypted_data = cipher.decrypt(file_content)
+        except InvalidToken:
+            logger.error(f"Decryption failed for file: {uploaded_file.title}")
+            return HttpResponse("Decryption failed. The file may be corrupted.", status=400)
+        except Exception as e:
+            logger.error(f"Unexpected error processing file {uploaded_file.title}: {str(e)}")
+            return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
+        
+        # Serve the decrypted file
+        response = HttpResponse(decrypted_data, content_type='application/octet-stream')
+        response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
+        return response
+
+    except PermissionDenied as e:
+        logger.warning(f"Permission denied for file ID {file_id}: {str(e)}")
+        return HttpResponse("You do not have permission to download this file.", status=403)
     except UploadedFile.DoesNotExist:
-        raise Http404("File not found or you do not have permission to access this file")
-
-    try:
-        cipher = Fernet(uploaded_file.key)
-        with open(uploaded_file.file.path, 'rb') as encrypted_file:
-            encrypted_data = encrypted_file.read()
-        decrypted_data = cipher.decrypt(encrypted_data)
+        logger.warning(f"Attempted to access non-existent file with ID: {file_id}")
+        return HttpResponse("File not found.", status=404)
     except Exception as e:
-        raise Http404("Failed to decrypt the file. Contact support.")
-
-    # Use FileResponse for efficient streaming
-    response = HttpResponse(decrypted_data, content_type='application/octet-stream')
-    response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
-    return response
+        logger.error(f"Unexpected error in download_file: {str(e)}")
+        return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)

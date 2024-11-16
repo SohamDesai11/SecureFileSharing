@@ -51,7 +51,7 @@ class UploadedFile(models.Model):
     file = models.FileField(upload_to='uploads/')
     uploaded_at = models.DateTimeField(auto_now_add=True)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    key = models.BinaryField(null=True, blank=True)
+    key = models.BinaryField()
 
     def __str__(self):
         return self.title

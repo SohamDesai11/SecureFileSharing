@@ -36,7 +36,7 @@ urlpatterns = [
     path('file_upload/', views.file_upload, name='file_upload'),
     path('accounts/login/', views.login_view, name='login'),
     path('upload/', views.file_upload, name='file_upload'),
-    path('download/<int:file_id>/', views.download_file, name='download_file'), 
+    path('download/<int:file_id>/', views.download_file, name='download_file'),
 ]
 
 if settings.DEBUG:
