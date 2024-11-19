@@ -135,7 +135,7 @@ def file_upload(request):
             encrypted_file_data = cipher.encrypt(file_data)
 
             # Ensure the uploads directory exists
-            upload_dir = 'uploads/'
+            upload_dir = '/workspaces/assigng-group10/assignpart1/secure_file_sharing/uploads'
             os.makedirs(upload_dir, exist_ok=True)
 
             # Save the encrypted file to the uploads directory
@@ -198,7 +198,7 @@ def download_file(request, file_id):
             logger.error(f"File field is empty for {uploaded_file.title}")
             return HttpResponse("File not found on the server.", status=404)
 
-        file_path = os.path.join(settings.MEDIA_ROOT, uploaded_file.file.name)
+        file_path = uploaded_file.file.path
         
         if not os.path.exists(file_path):
             logger.error(f"File does not exist at {file_path}")
@@ -210,7 +210,7 @@ def download_file(request, file_id):
 
             cipher = Fernet(uploaded_file.key)
             decrypted_data = cipher.decrypt(file_content)
-
+            logger.debug(f"Attempting to access file at: {file_path}")
             response = HttpResponse(decrypted_data, content_type='application/octet-stream')
             response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
             logger.info(f"File {uploaded_file.title} prepared for download")
