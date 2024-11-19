@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Share File - File Sharing Application</title>
+</head>
+<body>
+    <h2>Share File: {{ file.title }}</h2>
+    <form method="post">
+        {% csrf_token %}
+        <h3>Select Users to Share With:</h3>
+        {% for user in users %}
+            <label>
+                <input type="checkbox" name="users" value="{{ user.id }}"> {{ user.email }}
+            </label><br>
+        {% endfor %}
+        <button type="submit">Share</button>
+    </form>
+    <a href="{% url 'file_upload' %}">Back to Upload</a>
+</body>
+</html>

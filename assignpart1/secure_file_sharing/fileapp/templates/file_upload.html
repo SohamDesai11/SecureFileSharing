@@ -6,46 +6,43 @@
     <title>Upload File - File Sharing Application</title>
 </head>
 <body>
-    <nav>
-        <a href="{% url 'home' %}">Home</a>
-        <a href="{% url 'login' %}">Login</a>
-        <a href="{% url 'signup' %}">Sign Up</a>
-        <a href="{% url 'logout' %}">Logout</a>
-        <a href="{% url 'file_upload' %}">Upload Files</a>
-    </nav>
+    <h2>Upload a File</h2>
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <form action="{% url 'file_upload' %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="text" name="title" placeholder="Title" required>
+        <textarea name="description" placeholder="Description" required></textarea>
+        <input type="file" name="file_to_upload" required>
+        
+        <h3>Share with:</h3>
+        {% for user in users %}
+            <label>
+                <input type="checkbox" name="shared_users" value="{{ user.id }}"> {{ user.email }}
+            </label><br>
+        {% endfor %}
+        
+        <button type="submit">Upload</button>
+    </form>
 
-    <div>
-        <h2>Upload a file</h2>
-        {% if messages %}
-            <ul class="messages">
-                {% for message in messages %}
-                    <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-        <form action="{% url 'file_upload' %}" method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-            <input type="text" name="title" placeholder="Title" required>
-            <textarea name="description" placeholder="Description" required></textarea>
-            <input type="file" name="file_to_upload" required>
-            <button type="submit">Upload</button>
-        </form>
-    </div>
-    
-    <div>
-        <h2>Your Uploaded Files</h2>
-        {% if uploaded_files %}
-            <ul>
-                {% for file in uploaded_files %}
-                    <li>
-                        <strong>{{ file.title }}</strong> - {{ file.description }}
-                        <a href="{% url 'download_file' file.id %}" class="download-button">Download</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p>No files uploaded yet.</p>
-        {% endif %}
-    </div>
+    <h2>Your Uploaded Files</h2>
+    {% if uploaded_files %}
+        <ul>
+            {% for file in uploaded_files %}
+                <li>
+                    <strong>{{ file.title }}</strong> - {{ file.description }}
+                    <a href="{% url 'download_file' file.id %}">Download</a>
+                    <a href="{% url 'share_file' file.id %}">Share</a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No files uploaded yet.</p>
+    {% endif %}
 </body>
 </html>

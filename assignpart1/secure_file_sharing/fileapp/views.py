@@ -123,6 +123,7 @@ def file_upload(request):
         title = request.POST.get('title')
         description = request.POST.get('description')
         file = request.FILES.get('file_to_upload')
+        shared_users_ids= request.POST.getlist('shared_users')
 
         if title and description and file:
             # Generate a key for encryption
@@ -234,3 +235,17 @@ def download_file(request, file_id):
     except Exception as e:
         logger.error(f"Unexpected error in download_file: {str(e)}")
         return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
+
+@login_required
+def share_file(request, file_id):
+    uploaded_file = get_object_or_404(UploadedFile, id=file_id)
+    users = CustomUser .objects.exclude(id=request.user.id)  # Get all users except the current one
+
+    if request.method == 'POST':
+        selected_users_ids = request.POST.getlist('users')
+        # Logic to share the file with selected users
+        uploaded_file.shared_with.add(*selected_users_ids)  # Assuming shared_with is a ManyToMany field
+        messages.success(request, 'File shared successfully!')
+        return redirect('file_upload')
+
+    return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})

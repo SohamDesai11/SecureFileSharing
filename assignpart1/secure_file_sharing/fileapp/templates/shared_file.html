@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Files - File Sharing Application</title>
+</head>
+<body>
+    <h2>Files Shared with You</h2>
+    {% if files %}
+        <ul>
+            {% for file in files %}
+                <li>
+                    <strong>{{ file.title }}</strong> - {{ file.description }}
+                    <a href="{% url 'download_file' file.id %}">Download</a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No files have been shared with you.</p>
+    {% endif %}
+    <a href="{% url 'file_upload' %}">Back to Upload</a>
+</body>
+</html>
