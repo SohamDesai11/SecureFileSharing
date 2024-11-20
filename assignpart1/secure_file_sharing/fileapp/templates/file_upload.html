@@ -44,33 +44,20 @@
     </form>
 
     <h2>Your Uploaded Files</h2>
-    {% if uploaded_files %}
-        <ul>
-            {% for file in uploaded_files %}
-                <li>
-                    <strong>{{ file.title }}</strong> - {{ file.description }}
-                    <a href="{% url 'download_file' file.id %}">Download</a>
-                    <a href="{% url 'share_file' file.id %}">Share</a>
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>You have not uploaded any files yet.</p>
-    {% endif %}
+{% if uploaded_files %}
+    <ul>
+        {% for file in uploaded_files %}
+            <li>
+                <strong>{{ file.title }}</strong> - {{ file.description }}
+                <a href="{% url 'download_file' file.id %}">Download</a>
+                <a href="{% url 'share_file' file.id %}">Share</a>
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>You have not uploaded any files yet.</p>
+{% endif %}
 
-    <h2>Files Shared with You</h2>
-    {% if shared_files %}
-        <ul>
-            {% for file in shared_files %}
-                <li>
-                    <strong>{{ file.title }}</strong> - {{ file.description }}
-                    <a href="{% url 'download_file' file.id %}">Download</a>
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>No files have been shared with you.</p>
-    {% endif %}
     
 </body>
 </html>

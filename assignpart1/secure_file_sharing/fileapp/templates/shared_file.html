@@ -6,12 +6,12 @@
     <title>Shared Files - File Sharing Application</title>
     {% load static %}
     <link rel="stylesheet" href="{% static 'shared_file.css' %}">
- </head>
+</head>
 <body>
     <h2>Files Shared with You</h2>
-    {% if shared_files %}
+    {% if files %}
         <ul>
-            {% for file in shared_files %}
+            {% for file in files %}
                 <li>
                     <strong>{{ file.title }}</strong> - {{ file.description }}
                     <a href="{% url 'download_file' file.id %}">Download</a>

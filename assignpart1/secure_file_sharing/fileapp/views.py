@@ -77,15 +77,14 @@ def file_upload(request):
         title = request.POST.get('title')
         description = request.POST.get('description')
         file = request.FILES.get('file_to_upload')
-        shared_users_ids = request.POST.getlist('shared_users') #Get shared user IDs
+        shared_users_ids = request.POST.getlist('shared_users')  # Get shared user IDs
 
         # Validate the uploaded file
         if not is_valid_image(file):
-            #print the error message
             messages.error(request, 'Invalid file type. Only PNG, JPG, JPEG, and GIF files are allowed.')
             return redirect('file_upload')
 
-        #If fields and file are valid proceed with file upload
+        # If fields and file are valid proceed with file upload
         if title and description and file:
             # Generate a key for encryption
             key = Fernet.generate_key()
@@ -113,15 +112,21 @@ def file_upload(request):
                 key=key  # Save the encryption key
             )
             messages.success(request, 'File uploaded successfully!')
-            return redirect('file_upload') #Redirect after successfull upload
+            return redirect('file_upload')  # Redirect after successful upload
         else:
-            messages.error(request, 'Please fill all fields and select a file.') # Error if fields are incomplete
+            messages.error(request, 'Please fill all fields and select a file.')  # Error if fields are incomplete
 
     # Fetch the user's uploaded files
     uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
     
-    #Render back to file_upload.html
-    return render(request, 'file_upload.html', {'uploaded_files': uploaded_files})
+    # Fetch the files shared with the current user
+    shared_files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
+
+    # Render back to file_upload.html
+    return render(request, 'file_upload.html', {
+        'uploaded_files': uploaded_files,
+        'shared_files': shared_files,  # Add shared files to context
+    })
 
 #Check if the uploaded file is a valid image (PNG, JPG, JPEG, GIF)
 def is_valid_image(file):
@@ -135,35 +140,34 @@ def download_file(request, file_id):
     try:
         # Fetch the file object from the database
         uploaded_file = get_object_or_404(UploadedFile, id=file_id)
-        
-        #Check if the user has permission to download the file
-        if uploaded_file.uploaded_by != request.user:
+
+        # Check if the user has permission to download the file
+        if uploaded_file.uploaded_by != request.user and not uploaded_file.shared_with.filter(id=request.user.id).exists():
             raise PermissionDenied("You do not have permission to download this file.")
 
         logger.info(f"Attempting to download file: {uploaded_file.title}")
-        
-        #Check if the file exists on the server
+
+        # Check if the file exists on the server
         if not uploaded_file.file:
             logger.error(f"File field is empty for {uploaded_file.title}")
             return HttpResponse("File not found on the server.", status=404)
 
-
         file_path = uploaded_file.file.path
-        
+
         if not os.path.exists(file_path):
             logger.error(f"File does not exist at {file_path}")
             return HttpResponse("File not found on the server.", status=404)
 
         try:
-            #Read and decrypt the file
+            # Read and decrypt the file
             with open(file_path, 'rb') as file:
                 file_content = file.read()
 
             cipher = Fernet(uploaded_file.key)
             decrypted_data = cipher.decrypt(file_content)
             logger.debug(f"Attempting to access file at: {file_path}")
-            
-            #Send the decrypted file as a response
+
+            # Send the decrypted file as a response
             response = HttpResponse(decrypted_data, content_type='application/octet-stream')
             response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
             logger.info(f"File {uploaded_file.title} prepared for download")
@@ -190,10 +194,8 @@ def download_file(request, file_id):
         return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
 
 
-# Set up logging
 logger = logging.getLogger(__name__)
 
-#Share a file with other users
 @login_required
 def share_file(request, file_id):
     uploaded_file = get_object_or_404(UploadedFile, id=file_id)
@@ -202,32 +204,33 @@ def share_file(request, file_id):
     if request.method == 'POST':
         selected_users_ids = request.POST.getlist('users')
         logger.debug(f"Selected user IDs for sharing: {selected_users_ids}")  # Log selected user IDs
+        
         if selected_users_ids:
+            # Add users to the shared_with field
             uploaded_file.shared_with.add(*selected_users_ids)
+            messages.success(request, 'File shared successfully with selected users.')  # Success message
             logger.debug(f"File {file_id} shared with users: {selected_users_ids}")
         else:
             messages.error(request, 'No users selected to share the file with.')
+        
         return redirect('file_upload')
 
     return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})
 
-#Display uploaded and shared files for the logged in user
 @login_required
 def my_files(request):
     uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
     shared_files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
     
-    logger.debug(f"User {request.user.email} - Uploaded files: {uploaded_files.count()}, Shared files: {shared_files.count()}")
+    logger.debug(f"User  {request.user.email} - Uploaded files: {uploaded_files.count()}, Shared files: {shared_files.count()}")
     
     return render(request, 'my_files.html', {
         'uploaded_files': uploaded_files,
         'shared_files': shared_files,
     })
 
-#Shared files
 @login_required
 def shared_files(request):
     # Fetch the files shared with the current user
     files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
-
     return render(request, 'shared_file.html', {'files': files})

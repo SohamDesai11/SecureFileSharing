@@ -1,4 +1,3 @@
-
 #import the necessary modules from django
 from django.contrib import admin
 from .models import CustomUser, UploadedFile 
