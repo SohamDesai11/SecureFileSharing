@@ -1,11 +1,8 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser 
 from django.db import models
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
-from cryptography.fernet import Fernet
-
-
 
 class CustomUserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -27,7 +24,6 @@ class CustomUserManager(BaseUserManager):
         if extra_fields.get('is_superuser') is not True:
             raise ValueError('Superuser must have is_superuser=True.')
 
-        # Set a default username based on the email
         username = email.split('@')[0]
         extra_fields.setdefault('username', username)
 
@@ -52,6 +48,5 @@ class UploadedFile(models.Model):
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     key = models.BinaryField()
     shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='shared_files', blank=True)
-
     def __str__(self):
         return self.title

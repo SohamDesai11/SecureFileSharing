@@ -40,6 +40,7 @@ urlpatterns = [
     path('upload/', views.file_upload, name='file_upload'),
     path('download/<int:file_id>/', views.download_file, name='download_file'),
     path('share/<int:file_id>/', views.share_file, name='share_file'),
+    path('my_files/', views.my_files, name='my_files'),
 ]
 
 

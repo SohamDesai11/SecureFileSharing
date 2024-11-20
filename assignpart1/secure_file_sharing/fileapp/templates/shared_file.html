@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shared Files - File Sharing Application</title>
-</head>
+ </head>
 <body>
     <h2>Files Shared with You</h2>
-    {% if files %}
+    {% if shared_files %}
         <ul>
-            {% for file in files %}
+            {% for file in shared_files %}
                 <li>
                     <strong>{{ file.title }}</strong> - {{ file.description }}
                     <a href="{% url 'download_file' file.id %}">Download</a>

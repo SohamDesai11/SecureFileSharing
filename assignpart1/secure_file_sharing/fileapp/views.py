@@ -58,64 +58,6 @@ def logout_view(request):
     logout(request)
     return redirect("home")
 
-#Cody's Code
-# @login_required
-# def file_upload(request):
-#     if request.method == 'POST':
-#         title = request.POST.get('title')
-#         description = request.POST.get('description')
-#         file = request.FILES.get('file_to_upload')
-        
-#         if title and description and file:
-#             UploadedFile.objects.create(
-#                 title=title,
-#                 description=description,
-#                 file=file,
-#                 uploaded_by=request.user
-#             )
-#             messages.success(request, 'File uploaded successfully!')
-#             return redirect('file_upload')
-#         else:
-#             messages.error(request, 'Please fill all fields and select a file.')
-    
-#     return render(request, 'file_upload.html')
-
-#Soham's Code
-# @login_required
-# def file_upload(request):
-#     if request.method == 'POST':
-#         title = request.POST.get('title')
-#         description = request.POST.get('description')
-#         file = request.FILES.get('file_to_upload')
-
-#         if title and description and file:
-#             # Generate a key for encryption
-#             key = Fernet.generate_key()
-#             cipher = Fernet(key)
-
-#             # Read the file and encrypt it
-#             file_data = file.read()
-#             encrypted_file_data = cipher.encrypt(file_data)
-
-#             # Save the encrypted file to a temporary location
-#             temp_file_path = os.path.join('uploads/', file.name)
-#             with open(temp_file_path, 'wb') as temp_file:
-#                 temp_file.write(encrypted_file_data)
-
-#             # Create an UploadedFile instance
-#             uploaded_file = UploadedFile.objects.create(
-#                 title=title,
-#                 description=description,
-#                 file=temp_file_path,
-#                 uploaded_by=request.user,
-#                 key=key  # Save the encryption key
-#             )
-#             messages.success(request, 'File uploaded successfully!')
-#             return redirect('file_upload')
-#         else:
-#             messages.error(request, 'Please fill all fields and select a file.')
-
-#     return render(request, 'file_upload.html')
 from django.shortcuts import get_object_or_404
 @login_required
 def file_upload(request):
@@ -123,7 +65,12 @@ def file_upload(request):
         title = request.POST.get('title')
         description = request.POST.get('description')
         file = request.FILES.get('file_to_upload')
-        shared_users_ids= request.POST.getlist('shared_users')
+        shared_users_ids = request.POST.getlist('shared_users')
+
+        # Validate the uploaded file
+        if not is_valid_image(file):
+            messages.error(request, 'Invalid file type. Only PNG, JPG, JPEG, and GIF files are allowed.')
+            return redirect('file_upload')
 
         if title and description and file:
             # Generate a key for encryption
@@ -162,14 +109,20 @@ def file_upload(request):
     return render(request, 'file_upload.html', {'uploaded_files': uploaded_files})
 
 
+def is_valid_image(file):
+    valid_extensions = ['.jpg', '.jpeg', '.png', '.gif']
+    ext = os.path.splitext(file.name)[1].lower()
+    return ext in valid_extensions
+
+
 import logging
 from django.http import HttpResponse, FileResponse
 from django.shortcuts import get_object_or_404
 from django.contrib.auth.decorators import login_required
 from .models import UploadedFile
 from cryptography.fernet import Fernet, InvalidToken
-#Today's implementation
-import logging
+
+
 logger = logging.getLogger(__name__)
 
 from django.http import HttpResponse
@@ -178,9 +131,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from .models import UploadedFile
 from cryptography.fernet import Fernet, InvalidToken
-import logging
+
 from django.conf import settings
-import os
+
 
 logger = logging.getLogger(__name__)
 
@@ -236,6 +189,20 @@ def download_file(request, file_id):
         logger.error(f"Unexpected error in download_file: {str(e)}")
         return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from .models import UploadedFile, CustomUser 
+
+import logging
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from .models import UploadedFile, CustomUser 
+
+# Set up logging
+logger = logging.getLogger(__name__)
+
 @login_required
 def share_file(request, file_id):
     uploaded_file = get_object_or_404(UploadedFile, id=file_id)
@@ -243,9 +210,24 @@ def share_file(request, file_id):
 
     if request.method == 'POST':
         selected_users_ids = request.POST.getlist('users')
-        # Logic to share the file with selected users
-        uploaded_file.shared_with.add(*selected_users_ids)  # Assuming shared_with is a ManyToMany field
-        messages.success(request, 'File shared successfully!')
+        logger.debug(f"Selected user IDs for sharing: {selected_users_ids}")  # Log selected user IDs
+        if selected_users_ids:
+            uploaded_file.shared_with.add(*selected_users_ids)
+            logger.debug(f"File {file_id} shared with users: {selected_users_ids}")
+        else:
+            messages.error(request, 'No users selected to share the file with.')
         return redirect('file_upload')
 
     return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})
+
+@login_required
+def my_files(request):
+    uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
+    shared_files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
+    
+    logger.debug(f"User {request.user.email} - Uploaded files: {uploaded_files.count()}, Shared files: {shared_files.count()}")
+    
+    return render(request, 'my_files.html', {
+        'uploaded_files': uploaded_files,
+        'shared_files': shared_files,
+    })
