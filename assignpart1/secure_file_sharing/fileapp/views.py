@@ -1,36 +1,45 @@
-from django.shortcuts import render, redirect
-from django.http import HttpResponse, Http404
-from django.contrib.auth import logout
-from .models import CustomUser
-from django.contrib.auth.hashers import make_password
-from django.contrib.auth import login, authenticate
-from django.contrib.auth.decorators import login_required
-from .models import UploadedFile
-from django.contrib import messages
-from cryptography.fernet import Fernet
+#Required Django's import
+import logging
 import os
+from cryptography.fernet import Fernet, InvalidToken
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.hashers import make_password 
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse, Http404
+from django.shortcuts import render, redirect, get_object_or_404
+from .models import CustomUser, UploadedFile
 
+#configure loggin
+logger = logging.getLogger(__name__)
 
+#Home page view
 def home(request):
+    #Render the home page
     return render(request, 'home.html')
 
+#User Signup view
 def signup(request):
     if request.method == 'POST':
         name = request.POST['name']
         email = request.POST['email']
         password = request.POST['pwd']
 
+        # Check if the email already exists
         if CustomUser.objects.filter(email=email).exists():
             return render(request, 'signup.html', {'error': 'Email already exists'})
 
+
+        #Create a new user 
         user = CustomUser.objects.create(
             username=email,  # Using email as username
             email=email,
             name=name,
-            password=make_password(password)
+            password=make_password(password) #Encrypts the password
         )
 
-        # Use authenticate before login
+        # Use authenticate before login and login in the user
         authenticated_user = authenticate(request, username=email, password=password)
         if authenticated_user is not None:
             login(request, authenticated_user)
@@ -38,9 +47,10 @@ def signup(request):
         else:
             return render(request, 'signup.html', {'error': 'Unable to log in'})
 
+    #Render the signup page
     return render(request, 'signup.html')
 
-
+#Login page view
 def login_view(request):
     if request.method == 'POST':
         email = request.POST['email']
@@ -54,24 +64,28 @@ def login_view(request):
     return render(request, 'login.html')
 
 
+#Logout page view
 def logout_view(request):
     logout(request)
     return redirect("home")
 
-from django.shortcuts import get_object_or_404
+
+#File upload view only accssible to logged in users
 @login_required
 def file_upload(request):
     if request.method == 'POST':
         title = request.POST.get('title')
         description = request.POST.get('description')
         file = request.FILES.get('file_to_upload')
-        shared_users_ids = request.POST.getlist('shared_users')
+        shared_users_ids = request.POST.getlist('shared_users') #Get shared user IDs
 
         # Validate the uploaded file
         if not is_valid_image(file):
+            #print the error message
             messages.error(request, 'Invalid file type. Only PNG, JPG, JPEG, and GIF files are allowed.')
             return redirect('file_upload')
 
+        #If fields and file are valid proceed with file upload
         if title and description and file:
             # Generate a key for encryption
             key = Fernet.generate_key()
@@ -90,7 +104,7 @@ def file_upload(request):
             with open(temp_file_path, 'wb') as temp_file:
                 temp_file.write(encrypted_file_data)
 
-            # Create an UploadedFile instance
+            # Create an UploadedFile instance to store meta data
             uploaded_file = UploadedFile.objects.create(
                 title=title,
                 description=description,
@@ -99,57 +113,40 @@ def file_upload(request):
                 key=key  # Save the encryption key
             )
             messages.success(request, 'File uploaded successfully!')
-            return redirect('file_upload')
+            return redirect('file_upload') #Redirect after successfull upload
         else:
-            messages.error(request, 'Please fill all fields and select a file.')
+            messages.error(request, 'Please fill all fields and select a file.') # Error if fields are incomplete
 
     # Fetch the user's uploaded files
     uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
     
+    #Render back to file_upload.html
     return render(request, 'file_upload.html', {'uploaded_files': uploaded_files})
 
-
+#Check if the uploaded file is a valid image (PNG, JPG, JPEG, GIF)
 def is_valid_image(file):
     valid_extensions = ['.jpg', '.jpeg', '.png', '.gif']
-    ext = os.path.splitext(file.name)[1].lower()
+    ext = os.path.splitext(file.name)[1].lower() #get the file extension
     return ext in valid_extensions
 
-
-import logging
-from django.http import HttpResponse, FileResponse
-from django.shortcuts import get_object_or_404
-from django.contrib.auth.decorators import login_required
-from .models import UploadedFile
-from cryptography.fernet import Fernet, InvalidToken
-
-
-logger = logging.getLogger(__name__)
-
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
-from .models import UploadedFile
-from cryptography.fernet import Fernet, InvalidToken
-
-from django.conf import settings
-
-
-logger = logging.getLogger(__name__)
-
+#File Download View
 @login_required
 def download_file(request, file_id):
     try:
+        # Fetch the file object from the database
         uploaded_file = get_object_or_404(UploadedFile, id=file_id)
         
+        #Check if the user has permission to download the file
         if uploaded_file.uploaded_by != request.user:
             raise PermissionDenied("You do not have permission to download this file.")
 
         logger.info(f"Attempting to download file: {uploaded_file.title}")
-
+        
+        #Check if the file exists on the server
         if not uploaded_file.file:
             logger.error(f"File field is empty for {uploaded_file.title}")
             return HttpResponse("File not found on the server.", status=404)
+
 
         file_path = uploaded_file.file.path
         
@@ -158,12 +155,15 @@ def download_file(request, file_id):
             return HttpResponse("File not found on the server.", status=404)
 
         try:
+            #Read and decrypt the file
             with open(file_path, 'rb') as file:
                 file_content = file.read()
 
             cipher = Fernet(uploaded_file.key)
             decrypted_data = cipher.decrypt(file_content)
             logger.debug(f"Attempting to access file at: {file_path}")
+            
+            #Send the decrypted file as a response
             response = HttpResponse(decrypted_data, content_type='application/octet-stream')
             response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
             logger.info(f"File {uploaded_file.title} prepared for download")
@@ -189,20 +189,11 @@ def download_file(request, file_id):
         logger.error(f"Unexpected error in download_file: {str(e)}")
         return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
 
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect, render
-from django.contrib import messages
-from .models import UploadedFile, CustomUser 
-
-import logging
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect, render
-from django.contrib import messages
-from .models import UploadedFile, CustomUser 
 
 # Set up logging
 logger = logging.getLogger(__name__)
 
+#Share a file with other users
 @login_required
 def share_file(request, file_id):
     uploaded_file = get_object_or_404(UploadedFile, id=file_id)
@@ -220,6 +211,7 @@ def share_file(request, file_id):
 
     return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})
 
+#Display uploaded and shared files for the logged in user
 @login_required
 def my_files(request):
     uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
@@ -231,3 +223,11 @@ def my_files(request):
         'uploaded_files': uploaded_files,
         'shared_files': shared_files,
     })
+
+#Shared files
+@login_required
+def shared_files(request):
+    # Fetch the files shared with the current user
+    files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
+
+    return render(request, 'shared_file.html', {'files': files})

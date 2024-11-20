@@ -4,49 +4,68 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 
+#Customer manager for the CustomUser Model
 class CustomUserManager(BaseUserManager):
+    #Method to create a regular user
     def create_user(self, email, password=None, **extra_fields):
+        #Ensure that email is provided
         if not email:
             raise ValueError('The Email field must be set')
+        #Normalize the email to lowercase
         email = self.normalize_email(email)
+        #Create a user instance with the provided email and extra fields
         user = self.model(email=email, **extra_fields)
+        #Set the password for the user
         user.set_password(password)
+
+        #Save the user instance to the database
         user.save(using=self._db)
         return user
 
+    #Method to create superuser
     def create_superuser(self, email, password=None, **extra_fields):
+        #Set default values for superuser fields
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_active', True)
 
+
+        #Ensure the superuser has the correct flags set
         if extra_fields.get('is_staff') is not True:
             raise ValueError('Superuser must have is_staff=True.')
         if extra_fields.get('is_superuser') is not True:
             raise ValueError('Superuser must have is_superuser=True.')
 
+        #Set the username to the local part of the email (before @)
         username = email.split('@')[0]
         extra_fields.setdefault('username', username)
-
+        
+        #create the superuser by calling the create_user method
         return self.create_user(email, password, **extra_fields)
 
-class CustomUser (AbstractUser ):
-    email = models.EmailField(unique=True)
-    username = models.CharField(max_length=150, unique=True, null=True, blank=True)
-    name = models.CharField(max_length=255, blank=True, null=True)
 
+#Custom user model that extends AbstractUser
+class CustomUser (AbstractUser ):
+    email = models.EmailField(unique=True) #Email is the unique identifer 
+    username = models.CharField(max_length=150, unique=True, null=True, blank=True) #Username is optional 
+    name = models.CharField(max_length=255, blank=True, null=True) #Full name of the user
+
+    #Specify that the username field is not the unique identifer
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = []
 
     def __str__(self):
+        #Return the email for string representation of the user  
         return self.email
-
+#Model to represent uploaded files 
 class UploadedFile(models.Model):
-    title = models.CharField(max_length=255)
-    description = models.TextField()
-    file = models.FileField(upload_to='uploads/')
-    uploaded_at = models.DateTimeField(auto_now_add=True)
-    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    key = models.BinaryField()
+    title = models.CharField(max_length=255) #Title of the file
+    description = models.TextField() #Description of the file
+    file = models.FileField(upload_to='uploads/') #File field to upload files
+    uploaded_at = models.DateTimeField(auto_now_add=True) # Timestamp when the file was uploaded
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE) # Foreign key to the user who uploaded the file
+    key = models.BinaryField() # Encryption key used to encrypt the file
     shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='shared_files', blank=True)
+    
     def __str__(self):
         return self.title

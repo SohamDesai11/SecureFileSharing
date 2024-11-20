@@ -18,6 +18,8 @@ Including another URLconf
 # from django.contrib import admin
 # from django.urls import path
 # from secure_file_sharing import views
+
+#Required Django's Import
 from django.contrib import admin
 from django.urls import path
 from fileapp import views  
@@ -28,19 +30,36 @@ from django.conf.urls.static import static  # Import static for serving media fi
 
 
 urlpatterns = [
+    #Admin site URL
     path('admin/', admin.site.urls),
+    #Homepage view accessible via the root URL
     path('', views.home, name='home'),
+    #Alternative URL for the homepage
     path('home/', views.home, name='home_alt'), 
+    #User signup page
     path('signup/', views.signup, name='signup'),
     path('', include('fileapp.urls')),
+    #Login page
     path('login/', views.login_view, name='login'),
+
+    #Logout page functionality
     path('logout/', views.logout_view, name='logout'),
+
+    #File Upload Page
     path('file_upload/', views.file_upload, name='file_upload'),
+     #Custom login URL for Django's Authentication system
     path('accounts/login/', views.login_view, name='login'),
+
+    #Additional URL for file uploads
     path('upload/', views.file_upload, name='file_upload'),
+
+    #URL for downloading a file by it's id
     path('download/<int:file_id>/', views.download_file, name='download_file'),
+    
+    #URL for sharing a file by it's ID
     path('share/<int:file_id>/', views.share_file, name='share_file'),
-    path('my_files/', views.my_files, name='my_files'),
+    #URL to view files that is shared with the user
+    path('shared_files/', views.shared_files, name='shared_files'),
 ]
 
 
