@@ -1,3 +1,15 @@
+
+# File Name: views.py
+# Group Number: 10
+# Group Members Names : Soham Desai, Cody Cartwright
+# Group Members Seneca Email : ccartwright4@myseneca.ca, sdesai43@myseneca.ca
+# Date : 11/20/2024
+# Authenticity Declaration :
+# I declare this submission is the result of our group work and has not been
+# shared with any other groups/students or 3rd party content provider. This submitted
+# piece of work is entirely of my own creation.
+
+
 #Required Django's import
 import logging
 import os
@@ -135,6 +147,7 @@ def is_valid_image(file):
     return ext in valid_extensions
 
 #File Download View
+
 @login_required  # Ensures only authenticated users can access this view
 def download_file(request, file_id):
     try:
@@ -204,6 +217,7 @@ def download_file(request, file_id):
 
 # Configure logging for this module
 logger = logging.getLogger(__name__)
+
 @login_required
 def share_file(request, file_id):
     uploaded_file = get_object_or_404(UploadedFile, id=file_id)
@@ -222,9 +236,8 @@ def share_file(request, file_id):
             messages.error(request, 'No users selected to share the file with.')
         
         return redirect('file_upload')
-#returns share file.html
-    return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})
 
+    return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})
 
 @login_required  # Decorator to ensure only logged-in users can access this view
 def my_files(request):
@@ -247,5 +260,4 @@ def my_files(request):
 def shared_files(request):
     # Fetch the files shared with the current user
     files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
-    #returns shared_file.html
     return render(request, 'shared_file.html', {'files': files})
