@@ -214,23 +214,30 @@ def share_file(request, file_id):
             messages.error(request, 'No users selected to share the file with.')
         
         return redirect('file_upload')
-
+#returns share file.html
     return render(request, 'share_file.html', {'file': uploaded_file, 'users': users})
 
-@login_required
+
+@login_required  # Decorator to ensure only logged-in users can access this view
 def my_files(request):
+    # Retrieve all files uploaded by the current user, ordered by upload time (newest first)
     uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
+    
+    # Retrieve all files shared with the current user, ordered by upload time (newest first)
     shared_files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
     
-    logger.debug(f"User  {request.user.email} - Uploaded files: {uploaded_files.count()}, Shared files: {shared_files.count()}")
+    # Log debug information: user email and count of uploaded and shared files
+    logger.debug(f"User {request.user.email} - Uploaded files: {uploaded_files.count()}, Shared files: {shared_files.count()}")
     
+    # Render the 'my_files.html' template with the context containing uploaded and shared files
     return render(request, 'my_files.html', {
-        'uploaded_files': uploaded_files,
-        'shared_files': shared_files,
+        'uploaded_files': uploaded_files,  # Pass the uploaded files queryset to the template
+        'shared_files': shared_files,      # Pass the shared files queryset to the template
     })
 
 @login_required
 def shared_files(request):
     # Fetch the files shared with the current user
     files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
+    #returns shared_file.html
     return render(request, 'shared_file.html', {'files': files})
