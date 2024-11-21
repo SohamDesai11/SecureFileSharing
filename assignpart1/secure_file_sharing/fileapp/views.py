@@ -135,67 +135,75 @@ def is_valid_image(file):
     return ext in valid_extensions
 
 #File Download View
-@login_required
+@login_required  # Ensures only authenticated users can access this view
 def download_file(request, file_id):
     try:
-        # Fetch the file object from the database
+        # Attempt to fetch the file object from the database, or return a 404 if not found
         uploaded_file = get_object_or_404(UploadedFile, id=file_id)
 
         # Check if the user has permission to download the file
+        # User must either be the uploader or the file must be shared with them
         if uploaded_file.uploaded_by != request.user and not uploaded_file.shared_with.filter(id=request.user.id).exists():
             raise PermissionDenied("You do not have permission to download this file.")
 
         logger.info(f"Attempting to download file: {uploaded_file.title}")
 
-        # Check if the file exists on the server
+        # Verify that the file field is not empty
         if not uploaded_file.file:
             logger.error(f"File field is empty for {uploaded_file.title}")
             return HttpResponse("File not found on the server.", status=404)
 
         file_path = uploaded_file.file.path
 
+        # Check if the file exists on the server's filesystem
         if not os.path.exists(file_path):
             logger.error(f"File does not exist at {file_path}")
             return HttpResponse("File not found on the server.", status=404)
 
         try:
-            # Read and decrypt the file
+            # Read the encrypted file content
             with open(file_path, 'rb') as file:
                 file_content = file.read()
 
+            # Decrypt the file content
             cipher = Fernet(uploaded_file.key)
             decrypted_data = cipher.decrypt(file_content)
             logger.debug(f"Attempting to access file at: {file_path}")
 
-            # Send the decrypted file as a response
+            # Prepare and send the decrypted file as a response
             response = HttpResponse(decrypted_data, content_type='application/octet-stream')
             response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
             logger.info(f"File {uploaded_file.title} prepared for download")
             return response
 
         except IOError as e:
+            # Handle file read errors
             logger.error(f"IOError reading file {uploaded_file.title}: {str(e)}")
             return HttpResponse("Error reading the file.", status=500)
         except InvalidToken:
+            # Handle decryption failures
             logger.error(f"Decryption failed for file: {uploaded_file.title}")
             return HttpResponse("Decryption failed. The file may be corrupted.", status=400)
         except Exception as e:
+            # Handle any other unexpected errors during file processing
             logger.error(f"Error processing file {uploaded_file.title}: {str(e)}")
             return HttpResponse(f"An error occurred while processing the file: {str(e)}", status=500)
 
     except PermissionDenied as e:
+        # Handle permission issues
         logger.warning(f"Permission denied for file ID {file_id}: {str(e)}")
         return HttpResponse("You do not have permission to download this file.", status=403)
     except UploadedFile.DoesNotExist:
+        # Handle cases where the file doesn't exist in the database
         logger.warning(f"Attempted to access non-existent file with ID: {file_id}")
         return HttpResponse("File not found.", status=404)
     except Exception as e:
+        # Catch-all for any other unexpected errors
         logger.error(f"Unexpected error in download_file: {str(e)}")
         return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
 
-
+# Configure logging for this module
 logger = logging.getLogger(__name__)
-
 @login_required
 def share_file(request, file_id):
     uploaded_file = get_object_or_404(UploadedFile, id=file_id)
