@@ -1,11 +1,12 @@
-#import the necessary modules from django
-from django.contrib import admin
-from .models import CustomUser, UploadedFile 
-
-# Register your models here
-#we are importing the uploaded file model for registration
-from django.contrib import admin
-from .models import UploadedFile
+# File Name: admin.py
+# Group Number: 10
+# Group Members Names : Soham Desai, Cody Cartwright
+# Group Members Seneca Email : ccartwright4@myseneca.ca, sdesai43@myseneca.ca
+# Date : 11/20/2024
+# Authenticity Declaration :
+# I declare this submission is the result of our group work and has not been
+# shared with any other groups/students or 3rd party content provider. This submitted
+# piece of work is entirely of my own creation.
 
 #import user admin to customize the admin interface for customuser model
 from django.contrib import admin
