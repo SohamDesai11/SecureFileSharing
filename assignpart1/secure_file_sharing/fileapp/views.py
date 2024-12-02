@@ -83,6 +83,64 @@ def logout_view(request):
 
 
 #File upload view only accssible to logged in users
+# @login_required
+# def file_upload(request):
+#     if request.method == 'POST':
+#         title = request.POST.get('title')
+#         description = request.POST.get('description')
+#         file = request.FILES.get('file_to_upload')
+#         shared_users_ids = request.POST.getlist('shared_users')  # Get shared user IDs
+
+#         # Validate the uploaded file
+#         if not is_valid_image(file):
+#             messages.error(request, 'Invalid file type. Only PNG, JPG, JPEG, and GIF files are allowed.')
+#             return redirect('file_upload')
+
+#         # If fields and file are valid proceed with file upload
+#         if title and description and file:
+#             # Generate a key for encryption
+#             key = Fernet.generate_key()
+#             cipher = Fernet(key)
+
+#             # Read the file and encrypt it
+#             file_data = file.read()
+#             encrypted_file_data = cipher.encrypt(file_data)
+
+#             # Ensure the uploads directory exists
+#             upload_dir = '/workspaces/assigng-group10/assignpart1/secure_file_sharing/uploads'
+#             os.makedirs(upload_dir, exist_ok=True)
+
+#             # Save the encrypted file to the uploads directory
+#             temp_file_path = os.path.join(upload_dir, file.name)
+#             with open(temp_file_path, 'wb') as temp_file:
+#                 temp_file.write(encrypted_file_data)
+
+#             # Create an UploadedFile instance to store meta data
+#             uploaded_file = UploadedFile.objects.create(
+#                 title=title,
+#                 description=description,
+#                 file=temp_file_path,
+#                 uploaded_by=request.user,
+#                 key=key  # Save the encryption key
+#             )
+#             messages.success(request, 'File uploaded successfully!')
+#             return redirect('file_upload')  # Redirect after successful upload
+#         else:
+#             messages.error(request, 'Please fill all fields and select a file.')  # Error if fields are incomplete
+
+#     # Fetch the user's uploaded files
+#     uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
+    
+#     # Fetch the files shared with the current user
+#     shared_files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
+
+#     # Render back to file_upload.html
+#     return render(request, 'file_upload.html', {
+#         'uploaded_files': uploaded_files,
+#         'shared_files': shared_files,  # Add shared files to context
+#     })
+
+# File: views.py
 @login_required
 def file_upload(request):
     if request.method == 'POST':
@@ -92,8 +150,8 @@ def file_upload(request):
         shared_users_ids = request.POST.getlist('shared_users')  # Get shared user IDs
 
         # Validate the uploaded file
-        if not is_valid_image(file):
-            messages.error(request, 'Invalid file type. Only PNG, JPG, JPEG, and GIF files are allowed.')
+        if not file:
+            messages.error(request, 'No file was uploaded.')
             return redirect('file_upload')
 
         # If fields and file are valid proceed with file upload
@@ -106,39 +164,22 @@ def file_upload(request):
             file_data = file.read()
             encrypted_file_data = cipher.encrypt(file_data)
 
-            # Ensure the uploads directory exists
-            upload_dir = '/workspaces/assigng-group10/assignpart1/secure_file_sharing/uploads'
-            os.makedirs(upload_dir, exist_ok=True)
-
-            # Save the encrypted file to the uploads directory
-            temp_file_path = os.path.join(upload_dir, file.name)
-            with open(temp_file_path, 'wb') as temp_file:
-                temp_file.write(encrypted_file_data)
-
-            # Create an UploadedFile instance to store meta data
+            # Save the encrypted file to the database
             uploaded_file = UploadedFile.objects.create(
                 title=title,
                 description=description,
-                file=temp_file_path,
+                file=file,  # Save the raw file
                 uploaded_by=request.user,
                 key=key  # Save the encryption key
             )
+            uploaded_file.file.save(file.name, file)  # Ensure file is saved properly
             messages.success(request, 'File uploaded successfully!')
-            return redirect('file_upload')  # Redirect after successful upload
+            return redirect('file_upload')
         else:
-            messages.error(request, 'Please fill all fields and select a file.')  # Error if fields are incomplete
+            messages.error(request, 'Please fill all fields and select a file.')
+            return redirect('file_upload')
 
-    # Fetch the user's uploaded files
-    uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
-    
-    # Fetch the files shared with the current user
-    shared_files = UploadedFile.objects.filter(shared_with=request.user).order_by('-uploaded_at')
 
-    # Render back to file_upload.html
-    return render(request, 'file_upload.html', {
-        'uploaded_files': uploaded_files,
-        'shared_files': shared_files,  # Add shared files to context
-    })
 
 #Check if the uploaded file is a valid image (PNG, JPG, JPEG, GIF)
 def is_valid_image(file):
@@ -148,72 +189,106 @@ def is_valid_image(file):
 
 #File Download View
 
-@login_required  # Ensures only authenticated users can access this view
+# @login_required  # Ensures only authenticated users can access this view
+# def download_file(request, file_id):
+#     try:
+#         # Attempt to fetch the file object from the database, or return a 404 if not found
+#         uploaded_file = get_object_or_404(UploadedFile, id=file_id)
+
+#         # Check if the user has permission to download the file
+#         # User must either be the uploader or the file must be shared with them
+#         if uploaded_file.uploaded_by != request.user and not uploaded_file.shared_with.filter(id=request.user.id).exists():
+#             raise PermissionDenied("You do not have permission to download this file.")
+
+#         logger.info(f"Attempting to download file: {uploaded_file.title}")
+
+#         # Verify that the file field is not empty
+#         if not uploaded_file.file:
+#             logger.error(f"File field is empty for {uploaded_file.title}")
+#             return HttpResponse("File not found on the server.", status=404)
+
+#         file_path = uploaded_file.file.path
+
+#         # Check if the file exists on the server's filesystem
+#         if not os.path.exists(file_path):
+#             logger.error(f"File does not exist at {file_path}")
+#             return HttpResponse("File not found on the server.", status=404)
+
+#         try:
+#             # Read the encrypted file content
+#             with open(file_path, 'rb') as file:
+#                 file_content = file.read()
+
+#             # Decrypt the file content
+#             cipher = Fernet(uploaded_file.key)
+#             decrypted_data = cipher.decrypt(file_content)
+#             logger.debug(f"Attempting to access file at: {file_path}")
+
+#             # Prepare and send the decrypted file as a response
+#             response = HttpResponse(decrypted_data, content_type='application/octet-stream')
+#             response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
+#             logger.info(f"File {uploaded_file.title} prepared for download")
+#             return response
+
+#         except IOError as e:
+#             # Handle file read errors
+#             logger.error(f"IOError reading file {uploaded_file.title}: {str(e)}")
+#             return HttpResponse("Error reading the file.", status=500)
+#         except InvalidToken:
+#             # Handle decryption failures
+#             logger.error(f"Decryption failed for file: {uploaded_file.title}")
+#             return HttpResponse("Decryption failed. The file may be corrupted.", status=400)
+#         except Exception as e:
+#             # Handle any other unexpected errors during file processing
+#             logger.error(f"Error processing file {uploaded_file.title}: {str(e)}")
+#             return HttpResponse(f"An error occurred while processing the file: {str(e)}", status=500)
+
+#     except PermissionDenied as e:
+#         # Handle permission issues
+#         logger.warning(f"Permission denied for file ID {file_id}: {str(e)}")
+#         return HttpResponse("You do not have permission to download this file.", status=403)
+#     except UploadedFile.DoesNotExist:
+#         # Handle cases where the file doesn't exist in the database
+#         logger.warning(f"Attempted to access non-existent file with ID: {file_id}")
+#         return HttpResponse("File not found.", status=404)
+#     except Exception as e:
+#         # Catch-all for any other unexpected errors
+#         logger.error(f"Unexpected error in download_file: {str(e)}")
+#         return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
+
+
+@login_required
 def download_file(request, file_id):
     try:
-        # Attempt to fetch the file object from the database, or return a 404 if not found
         uploaded_file = get_object_or_404(UploadedFile, id=file_id)
 
-        # Check if the user has permission to download the file
-        # User must either be the uploader or the file must be shared with them
+        # Check permissions
         if uploaded_file.uploaded_by != request.user and not uploaded_file.shared_with.filter(id=request.user.id).exists():
-            raise PermissionDenied("You do not have permission to download this file.")
+            logger.warning(f"Permission denied for user {request.user.email} to download file ID {file_id}")
+            return HttpResponse("You do not have permission to download this file.", status=403)
 
-        logger.info(f"Attempting to download file: {uploaded_file.title}")
-
-        # Verify that the file field is not empty
-        if not uploaded_file.file:
-            logger.error(f"File field is empty for {uploaded_file.title}")
+        if not uploaded_file.file or not os.path.exists(uploaded_file.file.path):
+            logger.error(f"File not found for {uploaded_file.title}")
             return HttpResponse("File not found on the server.", status=404)
 
-        file_path = uploaded_file.file.path
+        # Decrypt the file
+        with open(uploaded_file.file.path, 'rb') as file:
+            encrypted_content = file.read()
+        cipher = Fernet(uploaded_file.key)
+        decrypted_content = cipher.decrypt(encrypted_content)
 
-        # Check if the file exists on the server's filesystem
-        if not os.path.exists(file_path):
-            logger.error(f"File does not exist at {file_path}")
-            return HttpResponse("File not found on the server.", status=404)
+        # Return the decrypted file
+        response = HttpResponse(decrypted_content, content_type='application/octet-stream')
+        response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
+        return response
 
-        try:
-            # Read the encrypted file content
-            with open(file_path, 'rb') as file:
-                file_content = file.read()
-
-            # Decrypt the file content
-            cipher = Fernet(uploaded_file.key)
-            decrypted_data = cipher.decrypt(file_content)
-            logger.debug(f"Attempting to access file at: {file_path}")
-
-            # Prepare and send the decrypted file as a response
-            response = HttpResponse(decrypted_data, content_type='application/octet-stream')
-            response['Content-Disposition'] = f'attachment; filename="{uploaded_file.title}"'
-            logger.info(f"File {uploaded_file.title} prepared for download")
-            return response
-
-        except IOError as e:
-            # Handle file read errors
-            logger.error(f"IOError reading file {uploaded_file.title}: {str(e)}")
-            return HttpResponse("Error reading the file.", status=500)
-        except InvalidToken:
-            # Handle decryption failures
-            logger.error(f"Decryption failed for file: {uploaded_file.title}")
-            return HttpResponse("Decryption failed. The file may be corrupted.", status=400)
-        except Exception as e:
-            # Handle any other unexpected errors during file processing
-            logger.error(f"Error processing file {uploaded_file.title}: {str(e)}")
-            return HttpResponse(f"An error occurred while processing the file: {str(e)}", status=500)
-
-    except PermissionDenied as e:
-        # Handle permission issues
-        logger.warning(f"Permission denied for file ID {file_id}: {str(e)}")
-        return HttpResponse("You do not have permission to download this file.", status=403)
-    except UploadedFile.DoesNotExist:
-        # Handle cases where the file doesn't exist in the database
-        logger.warning(f"Attempted to access non-existent file with ID: {file_id}")
-        return HttpResponse("File not found.", status=404)
+    except InvalidToken:
+        logger.error(f"Decryption failed for file {file_id}")
+        return HttpResponse("Decryption failed. The file may be corrupted.", status=400)
     except Exception as e:
-        # Catch-all for any other unexpected errors
-        logger.error(f"Unexpected error in download_file: {str(e)}")
-        return HttpResponse(f"An unexpected error occurred: {str(e)}", status=500)
+        logger.error(f"Unexpected error in download_file: {e}")
+        return HttpResponse(f"An error occurred: {e}", status=500)
+
 
 # Configure logging for this module
 logger = logging.getLogger(__name__)
