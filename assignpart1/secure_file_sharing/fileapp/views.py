@@ -138,10 +138,6 @@ def is_valid_file_type(file):
     ext = os.path.splitext(file.name)[1].lower()
     return ext in valid_extensions
 
-
-
-
-
 @login_required
 def download_file(request, file_id):
     try:

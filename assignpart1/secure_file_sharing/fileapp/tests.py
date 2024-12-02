@@ -1,3 +1,12 @@
+# File Name: tests.py
+# Group Number: 10
+# Group Members Names : Soham Desai, Cody Cartwright
+# Group Members Seneca Email : ccartwright4@myseneca.ca, sdesai43@myseneca.ca
+# Date : 11/20/2024
+# Authenticity Declaration :
+# I declare this submission is the result of our group work and has not been
+# shared with any other groups/students or 3rd party content provider. This submitted
+# piece of work is entirely of my own creation.
 
 #Import necessary Python libaries and Django Components
 import pytest
