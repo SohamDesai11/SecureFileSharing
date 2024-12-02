@@ -13,6 +13,7 @@ from django.db import models
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
+import hashlib
 
 #Customer manager for the CustomUser Model
 # class CustomUserManager(BaseUserManager):
@@ -105,6 +106,18 @@ class UploadedFile(models.Model):
     file = models.FileField(upload_to='uploads/')
     uploaded_at = models.DateTimeField(auto_now_add=True)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    key = models.BinaryField()  # Ensure this is a binary field
+    key = models.BinaryField()
     shared_with = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='shared_files', blank=True)
+    file_hash = models.CharField(max_length=64, blank=True, null=True)  # SHA-256 hash field
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.file_hash:
+            # Calculate SHA-256 hash
+            self.file.seek(0)  # Ensure the file pointer is at the beginning
+            sha256 = hashlib.sha256()
+            for chunk in self.file.chunks():
+                sha256.update(chunk)
+            self.file_hash = sha256.hexdigest()
+            self.file.seek(0)  # Reset the file pointer after hashing
+        super().save(*args, **kwargs)
 

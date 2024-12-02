@@ -32,8 +32,12 @@ piece of work is entirely of my own creation.
 
     <div>
         <h2>Create your account</h2>
-        {% if error %}
-            <p style="color: red;">{{ error }}</p>
+        {% if messages %}
+            <ul>
+            {% for message in messages %}
+                <li style="color: red;">{{ message }}</li>
+            {% endfor %}
+            </ul>
         {% endif %}
         <form action="{% url 'signup' %}" method="post">
             {% csrf_token %}

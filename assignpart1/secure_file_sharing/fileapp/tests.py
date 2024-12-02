@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from .models import UploadedFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from cryptography.fernet import Fernet
+import hashlib
 
 User = get_user_model()
 
@@ -144,3 +145,108 @@ class TestFileSharingApp:
         # Here you would implement the logic to check for tampering
         # For demonstration, we will just check if the file still exists
         assert UploadedFile.objects.filter(title='Test File').exists()
+
+
+    def calculate_hash(file):
+        """Helper function to calculate the SHA-256 hash of a file."""
+        sha256 = hashlib.sha256()
+        for chunk in file.chunks():
+            sha256.update(chunk)
+        return sha256.hexdigest()
+
+    def test_file_integrity_check(self, create_user, client, tmp_path):
+        client.login(email='test@example.com', password='password123')
+
+        # Create a temporary file
+        file_path = tmp_path / "test_file.txt"
+        file_content = b"file_content"
+        file_path.write_bytes(file_content)
+
+        # Encrypt and upload the file
+        key = Fernet.generate_key()
+        cipher = Fernet(key)
+        encrypted_content = cipher.encrypt(file_content)
+
+        # Save the file in the database
+        with open(file_path, 'rb') as f:
+            uploaded_file = UploadedFile.objects.create(
+                title='Test File',
+                description='This is a test file.',
+                file=SimpleUploadedFile("test_file.txt", encrypted_content, content_type="text/plain"),
+                uploaded_by=create_user,
+                key=key,
+                file_hash=hashlib.sha256(file_content).hexdigest()
+            )
+
+        # Simulate downloading the file
+        response = client.get(reverse('download_file', args=[uploaded_file.id]))
+        assert response.status_code == 200
+
+        # Verify file content matches original hash
+        assert hashlib.sha256(response.content).hexdigest() == uploaded_file.file_hash
+
+    def test_tampering_detection(self, create_user, client, tmp_path):
+        client.login(email='test@example.com', password='password123')
+
+        # Create and upload a file
+        file_path = tmp_path / "test_file.txt"
+        file_content = b"original_content"
+        file_path.write_bytes(file_content)
+
+        with open(file_path, 'rb') as f:
+            uploaded_file = UploadedFile.objects.create(
+                title='Test File',
+                description='This is a test file.',
+                file=SimpleUploadedFile("test_file.txt", f.read(), content_type="text/plain"),
+                uploaded_by=create_user,
+                key=Fernet.generate_key()
+            )
+
+        # Tamper with the file
+        tampered_content = b"tampered_content"
+        uploaded_file.file.save("test_file.txt", SimpleUploadedFile("test_file.txt", tampered_content, content_type="text/plain"))
+
+        # Attempt to download and verify the hash
+        response = client.get(reverse('download_file', args=[uploaded_file.id]))
+        assert response.status_code == 400  # Expect failure due to hash mismatch
+
+    def test_large_file_upload(self, create_user, client, tmp_path):
+        client.login(email='test@example.com', password='password123')
+
+        # Create a large file (~10 MB)
+        large_file_path = tmp_path / "large_file.txt"
+        large_file_content = b"a" * 10 * 1024 * 1024  # 10 MB
+        large_file_path.write_bytes(large_file_content)
+
+        with open(large_file_path, 'rb') as f:
+            response = client.post(reverse('file_upload'), {
+                'title': 'Large File',
+                'description': 'This is a large file.',
+                'file_to_upload': SimpleUploadedFile("large_file.txt", f.read(), content_type="text/plain")
+            })
+        assert response.status_code == 302
+        uploaded_file = UploadedFile.objects.get(title='Large File')
+        assert uploaded_file is not None
+
+    def test_unsupported_file_type(self, create_user, client):
+        client.login(email='test@example.com', password='password123')
+
+        # Attempt to upload an unsupported file type
+        unsupported_file = SimpleUploadedFile("file.exe", b"binary_content", content_type="application/octet-stream")
+        response = client.post(reverse('file_upload'), {
+            'title': 'Executable File',
+            'description': 'This is an executable file.',
+            'file_to_upload': unsupported_file
+        })
+        assert response.status_code == 200
+        assert b"Invalid file type" in response.content
+
+    def test_invalid_input(self, client):
+        # Attempt to register without required fields
+        response = client.post(reverse('signup'), {
+            'name': 'Test User',
+            'email': '',
+            'pwd': 'password123'
+        })
+        assert response.status_code == 200
+        assert b"Please fill out all required fields" in response.content

@@ -1,4 +1,3 @@
-
 # File Name: views.py
 # Group Number: 10
 # Group Members Names : Soham Desai, Cody Cartwright
@@ -22,6 +21,9 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import CustomUser, UploadedFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+import hashlib
+
 
 #configure loggin
 logger = logging.getLogger(__name__)
@@ -32,34 +34,76 @@ def home(request):
     return render(request, 'home.html')
 
 #User Signup view
+# def signup(request):
+#     if request.method == 'POST':
+#         name = request.POST['name']
+#         email = request.POST['email']
+#         password = request.POST['pwd']
+
+
+#         if not name or not email:
+#             messages.error(request, 'Name and email are required fields.')
+#             return render(request, 'signup.html')  # Render the same page with an error
+
+
+#         # Check if the email already exists
+#         if CustomUser.objects.filter(email=email).exists():
+#             return render(request, 'signup.html', {'error': 'Email already exists'})
+
+
+#         #Create a new user 
+#         user = CustomUser.objects.create(
+#             username=email,  # Using email as username
+#             email=email,
+#             name=name,
+#             password=make_password(password) #Encrypts the password
+#         )
+
+#         # Use authenticate before login and login in the user
+#         authenticated_user = authenticate(request, username=email, password=password)
+#         if authenticated_user is not None:
+#             login(request, authenticated_user)
+#             return redirect('home')
+#         else:
+#             return render(request, 'signup.html', {'error': 'Unable to log in'})
+
+#     #Render the signup page
+#     return render(request, 'signup.html')
+
 def signup(request):
     if request.method == 'POST':
-        name = request.POST['name']
-        email = request.POST['email']
-        password = request.POST['pwd']
+        name = request.POST.get('name')
+        email = request.POST.get('email')
+        password = request.POST.get('pwd')
+
+        # Validate input fields
+        if not name or not email:
+            messages.error(request, 'Please fill out all required fields.')
+            return render(request, 'signup.html')  # Render the same page with an error
 
         # Check if the email already exists
-        if CustomUser.objects.filter(email=email).exists():
-            return render(request, 'signup.html', {'error': 'Email already exists'})
+        if CustomUser .objects.filter(email=email).exists():
+            messages.error(request, 'Email already exists.')
+            return render(request, 'signup.html')  # Render the same page with an error
 
-
-        #Create a new user 
-        user = CustomUser.objects.create(
+        # Create a new user
+        user = CustomUser .objects.create(
             username=email,  # Using email as username
             email=email,
             name=name,
-            password=make_password(password) #Encrypts the password
+            password=make_password(password)  # Encrypt the password
         )
 
-        # Use authenticate before login and login in the user
+        # Authenticate the user and log them in
         authenticated_user = authenticate(request, username=email, password=password)
-        if authenticated_user is not None:
+        if authenticated_user:
             login(request, authenticated_user)
-            return redirect('home')
+            messages.success(request, 'Account created successfully!')  # Optional success message
+            return redirect('home')  # Redirect to home after successful signup
         else:
-            return render(request, 'signup.html', {'error': 'Unable to log in'})
+            messages.error(request, 'Unable to log in. Please try again.')
 
-    #Render the signup page
+    # Render the signup page for GET requests
     return render(request, 'signup.html')
 
 #Login page view
@@ -141,20 +185,89 @@ def logout_view(request):
 #     })
 
 # File: views.py
+# @login_required
+# def file_upload(request):
+#     if request.method == 'POST':
+#         title = request.POST.get('title')
+#         description = request.POST.get('description')
+#         file = request.FILES.get('file_to_upload')
+#         #shared_users_ids = request.POST.getlist('shared_users')  # Get shared user IDs
+
+#         #Validate the uploaded file
+#         # if not is_valid_image(file):
+#         #     messages.error(request, 'Invalid file type. Only PNG, JPG, JPEG, and GIF files are allowed.')
+#         #     return redirect('file_upload')
+
+#         if not is_valid_file_type(file):
+#             messages.error(request, 'Invalid file type. Only specific file types are allowed.')
+#             return redirect('file_upload')
+
+
+#         # Validate the uploaded file
+#         if not file:
+#             messages.error(request, 'No file was uploaded.')
+#             return redirect('file_upload')
+
+#         # # If fields and file are valid proceed with file upload
+#         # if title and description and file:
+#         #     # Generate a key for encryption
+#         #     key = Fernet.generate_key()
+#         #     cipher = Fernet(key)
+
+#         #     # Read the file and encrypt it
+#         #     file_data = file.read()
+#         #     encrypted_file_data = cipher.encrypt(file_data)
+
+#         #     # Save the encrypted file to the database
+#         #     uploaded_file = UploadedFile.objects.create(
+#         #         title=title,
+#         #         description=description,
+#         #         file=file,  # Save the raw file
+#         #         uploaded_by=request.user,
+#         #         key=key  # Save the encryption key
+#         #     )
+#         #     uploaded_file.file.save(file.name, file)  # Ensure file is saved properly
+#         #     messages.success(request, 'File uploaded successfully!')
+#         #     return redirect('file_upload')
+#         # else:
+#         #     messages.error(request, 'Please fill all fields and select a file.')
+#         #     return redirect('file_upload')
+#         if title and description and file:
+#             # Generate a key for encryption
+#             key = Fernet.generate_key()
+#             cipher = Fernet(key)
+
+#             # Read the file and encrypt it
+#             file_data = file.read()
+#             encrypted_file_data = cipher.encrypt(file_data)
+
+#             # Save the encrypted file to the database
+#             uploaded_file = UploadedFile.objects.create(
+#                 title=title,
+#                 description=description,
+#                 uploaded_by=request.user,
+#                 key=key  # Save the encryption key
+#             )
+#             uploaded_file.file.save(file.name, SimpleUploadedFile(file.name, encrypted_file_data, content_type=file.content_type))
+#             uploaded_file.file_hash = hashlib.sha256(encrypted_file_data).hexdigest()  # Store the hash of the encrypted data
+#             uploaded_file.save()
+
+
 @login_required
 def file_upload(request):
     if request.method == 'POST':
         title = request.POST.get('title')
         description = request.POST.get('description')
         file = request.FILES.get('file_to_upload')
-        shared_users_ids = request.POST.getlist('shared_users')  # Get shared user IDs
 
-        # Validate the uploaded file
         if not file:
             messages.error(request, 'No file was uploaded.')
-            return redirect('file_upload')
+            return render(request, 'file_upload.html')  # Render the same page with an error
 
-        # If fields and file are valid proceed with file upload
+        if not is_valid_file_type(file):
+            messages.error(request, 'Invalid file type. Only specific file types are allowed.')
+            return render(request, 'file_upload.html')  # Render the same page with an error
+
         if title and description and file:
             # Generate a key for encryption
             key = Fernet.generate_key()
@@ -168,24 +281,35 @@ def file_upload(request):
             uploaded_file = UploadedFile.objects.create(
                 title=title,
                 description=description,
-                file=file,  # Save the raw file
                 uploaded_by=request.user,
                 key=key  # Save the encryption key
             )
-            uploaded_file.file.save(file.name, file)  # Ensure file is saved properly
+            uploaded_file.file.save(file.name, SimpleUploadedFile(file.name, encrypted_file_data, content_type=file.content_type))
+            uploaded_file.file_hash = hashlib.sha256(encrypted_file_data).hexdigest()  # Store the hash of the encrypted data
+            uploaded_file.save()
+
             messages.success(request, 'File uploaded successfully!')
             return redirect('file_upload')
-        else:
-            messages.error(request, 'Please fill all fields and select a file.')
-            return redirect('file_upload')
+
+    # If GET request, render the upload page
+    uploaded_files = UploadedFile.objects.filter(uploaded_by=request.user).order_by('-uploaded_at')
+    return render(request, 'file_upload.html', {'uploaded_files': uploaded_files})
 
 
 
 #Check if the uploaded file is a valid image (PNG, JPG, JPEG, GIF)
-def is_valid_image(file):
-    valid_extensions = ['.jpg', '.jpeg', '.png', '.gif']
-    ext = os.path.splitext(file.name)[1].lower() #get the file extension
+# def is_valid_image(file):
+#     valid_extensions = ['.jpg', '.jpeg', '.png', '.gif']
+#     ext = os.path.splitext(file.name)[1].lower() #get the file extension
+#     return ext in valid_extensions
+
+def is_valid_file_type(file):
+    valid_extensions = ['.txt', '.jpg', '.jpeg', '.png', '.gif']  # Add valid types
+    ext = os.path.splitext(file.name)[1].lower()
     return ext in valid_extensions
+
+
+
 
 #File Download View
 
