@@ -18,27 +18,29 @@ pip install Django
 3) Pytest Installation
 - Install pytest and the required plugins: copy this code and paste onto the terminal 
 pip install pytest pytest-django
+pip install pytest-html
 
-4)Database Setup
+4) Cryptography Installation
+Install cryptography by running this command in the terminal pip install cryptography
+
+5)Database Setup
 - Migrate the database before running the tests: copy this code and paste onto the terminal 
 python manage.py migrate
 
-4) Test Configuration
+6) Test Configuration
 - Update the pytest.ini file in the project root (if necessary) to match your project settings. Ensure the DJANGO_SETTINGS_MODULE environment variable is set to your Django settings module.
 
 
 # Running the Tests
 
 1. Run All Tests
-- To execute all the test cases, use the following command: copy this code and paste onto the terminal
-pytest
-
+- To execute all the test cases, navigate to the fileapp directory, use the following command in the terminal: pytest
 
 2. HTML Report
-- Generate an HTML report for a comprehensive test summary:copy this code and paste onto the terminal
-The generated report (report.html) will be saved in the current directory and can be opened in any web browser.
+- Generate an HTML or XML file report for a comprehensive test summary.  The generated report will be saved in the current directory and can be opened in any web browser, or in Mircosoft Excel.  Copy this code and paste onto the terminal:
 
 pytest --html=report.html
+pytest --junitxml=results.xml
 
 
 # Key Testing 
@@ -64,6 +66,3 @@ pytest --html=report.html
 1) Database Issues: Ensure migrations are up to date using 
 python manage.py migrate.
 
-2) Modules: Install required dependencies with pip install -r requirements.txt.
-
-3) Test Failures: Review the test output for details on failures and re-run with -v for more information.

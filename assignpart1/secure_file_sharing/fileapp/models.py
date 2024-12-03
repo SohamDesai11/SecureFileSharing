@@ -15,44 +15,6 @@ from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 import hashlib
 
-#Customer manager for the CustomUser Model
-# class CustomUserManager(BaseUserManager):
-#     #Method to create a regular user
-#     def create_user(self, email, password=None, **extra_fields):
-#         #Ensure that email is provided
-#         if not email:
-#             raise ValueError('The Email field must be set')
-#         #Normalize the email to lowercase
-#         email = self.normalize_email(email)
-#         #Create a user instance with the provided email and extra fields
-#         user = self.model(email=email, **extra_fields)
-#         #Set the password for the user
-#         user.set_password(password)
-
-#         #Save the user instance to the database
-#         user.save(using=self._db)
-#         return user
-
-#     #Method to create superuser
-#     def create_superuser(self, email, password=None, **extra_fields):
-#         #Set default values for superuser fields
-#         extra_fields.setdefault('is_staff', True)
-#         extra_fields.setdefault('is_superuser', True)
-#         extra_fields.setdefault('is_active', True)
-
-
-#         #Ensure the superuser has the correct flags set
-#         if extra_fields.get('is_staff') is not True:
-#             raise ValueError('Superuser must have is_staff=True.')
-#         if extra_fields.get('is_superuser') is not True:
-#             raise ValueError('Superuser must have is_superuser=True.')
-
-#         #Set the username to the local part of the email (before @)
-#         username = email.split('@')[0]
-#         extra_fields.setdefault('username', username)
-        
-#         #create the superuser by calling the create_user method
-#         return self.create_user(email, password, **extra_fields)
 
 
 
